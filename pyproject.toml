@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "srt-extractor"
+version = "0.1.0"
+description = "Extract burned-in Chinese subtitles from video files using OCR"
+requires-python = ">=3.10"
+dependencies = [
+    "opencv-python-headless>=4.8",
+    "rapidocr>=3.0.0",
+    "onnxruntime>=1.16",
+    "srt>=3.5",
+    "deep-translator>=1.11",
+    "tqdm>=4.65",
+]
+
+[project.optional-dependencies]
+easyocr = ["easyocr>=1.7"]
+argos = ["argostranslate>=1.9"]
+dev = ["pytest>=7.0", "ruff>=0.1"]
+
+[project.scripts]
+srt-extractor = "srt_extractor.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
