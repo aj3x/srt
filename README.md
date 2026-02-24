@@ -5,12 +5,13 @@ CLI tool that extracts burned-in (hardcoded) Chinese subtitles from video files 
 ## How it works
 
 1. Samples video frames at a configurable rate (default 2 fps)
-2. Crops the subtitle region (default: bottom 20% of frame)
+2. Crops the scan region (default: bottom 20% of frame)
 3. Skips blank frames with no text
 4. Runs OCR on each frame using RapidOCR (PaddleOCR models via ONNX)
-5. Deduplicates consecutive identical/similar results
-6. Outputs a properly timestamped `.srt` file
-7. Optionally translates via Google Translate or Argos (offline)
+5. Tracks each text detection across frames by bounding-box overlap — text that stays in the same position is merged into a single SRT entry
+6. When text disappears, the entry is finalized with its start/end timestamps
+7. Multiple simultaneous text regions (subtitles, signs, titles) are tracked independently and interleaved by start time in the output
+8. Optionally translates via Google Translate or Argos (offline)
 
 ## Installation
 
@@ -34,6 +35,16 @@ pip install -e ".[argos]"
 srt-extractor extract video.mp4 -o chinese.srt
 ```
 
+### Capture all on-screen text (subtitles + signs + titles)
+
+Widen the crop region to scan the full frame:
+
+```bash
+srt-extractor extract video.mp4 -o chinese.srt --crop-top 0.0 --crop-bottom 1.0
+```
+
+Each piece of text is tracked by its screen position. A subtitle at the bottom and a sign in the middle are tracked as separate entries, interleaved in the SRT by start time.
+
 ### Translate an existing SRT file to English
 
 ```bash
@@ -55,10 +66,10 @@ The `--chinese-srt` flag saves the intermediate Chinese subtitles. Without it, o
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--fps` | `2` | Frames per second to sample |
-| `--crop-top` | `0.80` | Top of subtitle region (fraction of frame height) |
-| `--crop-bottom` | `1.0` | Bottom of subtitle region |
+| `--crop-top` | `0.80` | Top of scan region (fraction of frame height) |
+| `--crop-bottom` | `1.0` | Bottom of scan region |
 | `--confidence` | `0.3` | Minimum OCR confidence threshold |
-| `--similarity` | `0.85` | Dedup threshold for merging consecutive results |
+| `--similarity` | `0.50` | Text similarity threshold for tracking across frames |
 | `--ocr-engine` | `rapidocr` | OCR engine (`rapidocr` or `easyocr`) |
 | `-v, --verbose` | off | Print per-frame OCR results |
 
@@ -76,8 +87,9 @@ Accepts all flags from both `extract` and `translate`.
 ## Tips
 
 - **Subtitles not in the bottom 20%?** Adjust `--crop-top` and `--crop-bottom`. For example, `--crop-top 0.0 --crop-bottom 0.15` targets the top 15% of the frame.
+- **Capture everything on screen?** Use `--crop-top 0.0 --crop-bottom 1.0` to scan the full frame.
 - **Too much noise?** Raise `--confidence` (e.g. `0.5`) to discard low-quality OCR results.
-- **Duplicate subtitles?** Lower `--similarity` (e.g. `0.7`) for more aggressive merging.
+- **Text tracked as separate entries when it shouldn't be?** Lower `--similarity` (e.g. `0.3`) so OCR variations across frames still match.
 - **Slow processing?** Lower `--fps` to `1` to sample fewer frames. `2` is usually sufficient for subtitles that stay on screen for 1+ seconds.
 
 ## Dependencies

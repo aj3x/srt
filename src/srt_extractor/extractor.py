@@ -1,4 +1,4 @@
-"""Main pipeline: video -> frames -> OCR -> dedup -> SRT."""
+"""Main pipeline: video -> frames -> OCR -> track -> SRT."""
 
 from __future__ import annotations
 
@@ -7,10 +7,11 @@ from pathlib import Path
 import cv2
 from tqdm import tqdm
 
-from srt_extractor.dedup import SubtitleSegment, deduplicate
+from srt_extractor.dedup import SubtitleSegment
 from srt_extractor.ocr import OCREngine, create_ocr_engine
 from srt_extractor.preprocessor import crop_subtitle_region, is_blank_frame
 from srt_extractor.srt_writer import write_srt
+from srt_extractor.tracker import TextTracker
 
 
 def extract_subtitles(
@@ -20,13 +21,19 @@ def extract_subtitles(
     crop_top: float = 0.80,
     crop_bottom: float = 1.0,
     confidence_threshold: float = 0.7,
-    similarity_threshold: float = 0.85,
+    similarity_threshold: float = 0.50,
     ocr_engine_name: str = "rapidocr",
     verbose: bool = False,
     skip_start: float = 0.0,
     skip_end: float = 0.0,
 ) -> list[SubtitleSegment]:
     """Extract burned-in subtitles from a video file.
+
+    Each text detection is tracked across frames by bounding-box overlap.
+    Text that stays in the same position becomes a single SRT entry.  When
+    it disappears, the entry is finalized.  Multiple simultaneous text
+    regions (subtitles + on-screen signs) are tracked independently and
+    interleaved in the output SRT ordered by start time.
 
     Args:
         video_path: Path to the input video file.
@@ -35,14 +42,14 @@ def extract_subtitles(
         crop_top: Top of subtitle region as fraction of frame height.
         crop_bottom: Bottom of subtitle region as fraction of frame height.
         confidence_threshold: Minimum OCR confidence to accept a result.
-        similarity_threshold: Threshold for deduplicating consecutive texts.
+        similarity_threshold: Threshold for matching text across frames.
         ocr_engine_name: Name of OCR engine to use.
         verbose: Print extra debug info.
         skip_start: Seconds to skip from the beginning of the video.
         skip_end: Seconds to skip from the end of the video.
 
     Returns:
-        List of extracted subtitle segments.
+        List of extracted subtitle segments sorted by start time.
     """
     video_path = Path(video_path)
     if not video_path.exists():
@@ -66,17 +73,22 @@ def extract_subtitles(
     print(f"Initializing {ocr_engine_name} OCR engine...")
     engine: OCREngine = create_ocr_engine(ocr_engine_name)
 
-    ocr_results: list[tuple[float, str]] = []
-    # Calculate start and end frames to skip
+    tracker = TextTracker(
+        text_similarity_threshold=similarity_threshold,
+    )
+
     start_frame = int(skip_start * video_fps)
     end_frame = int(total_frames - skip_end * video_fps)
 
     frame_num = 0
     sampled = 0
     blanks = 0
+    detection_count = 0
 
     estimated_samples = (end_frame - start_frame) // frame_interval if frame_interval > 0 else (end_frame - start_frame)
     pbar = tqdm(total=estimated_samples, desc="Extracting", unit="frame")
+
+    crop_height_frac = crop_bottom - crop_top
 
     while True:
         ret, frame = cap.read()
@@ -97,18 +109,36 @@ def extract_subtitles(
         cropped = crop_subtitle_region(frame, crop_top, crop_bottom)
 
         if is_blank_frame(cropped):
+            # Still update tracker with empty detections so missing-frame
+            # counting works correctly.
+            tracker.update(timestamp, [])
             blanks += 1
             frame_num += 1
             sampled += 1
             pbar.update(1)
             continue
 
-        text, confidence = engine.recognize(cropped)
+        raw_detections = engine.recognize_detailed(cropped)
 
-        if text.strip() and confidence >= confidence_threshold:
-            ocr_results.append((timestamp, text.strip()))
-            if verbose:
-                print(f"  [{timestamp:.1f}s] ({confidence:.2f}) {text.strip()}")
+        # Filter by confidence and remap bboxes from crop-relative to
+        # full-frame-relative coordinates.
+        filtered = []
+        for det in raw_detections:
+            if det.text.strip() and det.confidence >= confidence_threshold:
+                x_min, y_min, x_max, y_max = det.bbox
+                det.bbox = (
+                    x_min,
+                    crop_top + y_min * crop_height_frac,
+                    x_max,
+                    crop_top + y_max * crop_height_frac,
+                )
+                det.text = det.text.strip()
+                filtered.append(det)
+                detection_count += 1
+                if verbose:
+                    print(f"  [{timestamp:.1f}s] ({det.confidence:.2f}) {det.text}")
+
+        tracker.update(timestamp, filtered)
 
         frame_num += 1
         sampled += 1
@@ -117,10 +147,10 @@ def extract_subtitles(
     pbar.close()
     cap.release()
 
-    print(f"Sampled {sampled} frames, {blanks} blank, {len(ocr_results)} with text")
+    print(f"Sampled {sampled} frames, {blanks} blank, {detection_count} detections with text")
 
-    segments = deduplicate(ocr_results, similarity_threshold)
-    print(f"Deduplicated to {len(segments)} subtitle segments")
+    segments = tracker.finalize()
+    print(f"Tracked to {len(segments)} subtitle segments")
 
     write_srt(segments, output_path)
     print(f"Written to {output_path}")
