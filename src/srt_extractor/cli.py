@@ -28,6 +28,8 @@ def build_parser() -> argparse.ArgumentParser:
     extract_parser.add_argument("--confidence", type=float, default=0.3, help="Minimum OCR confidence (default: 0.3)")
     extract_parser.add_argument("--similarity", type=float, default=0.85, help="Dedup similarity threshold (default: 0.85)")
     extract_parser.add_argument("--ocr-engine", choices=["rapidocr", "easyocr"], default="rapidocr", help="OCR engine (default: rapidocr)")
+    extract_parser.add_argument("--skip-start", type=float, default=0.0, help="Seconds to skip from start of video (default: 0)")
+    extract_parser.add_argument("--skip-end", type=float, default=0.0, help="Seconds to skip from end of video (default: 0)")
 
     # --- translate ---
     translate_parser = subparsers.add_parser("translate", help="Translate an existing SRT file to English")
@@ -47,6 +49,8 @@ def build_parser() -> argparse.ArgumentParser:
     full_parser.add_argument("--confidence", type=float, default=0.3, help="Minimum OCR confidence (default: 0.3)")
     full_parser.add_argument("--similarity", type=float, default=0.85, help="Dedup similarity threshold (default: 0.85)")
     full_parser.add_argument("--ocr-engine", choices=["rapidocr", "easyocr"], default="rapidocr", help="OCR engine (default: rapidocr)")
+    full_parser.add_argument("--skip-start", type=float, default=0.0, help="Seconds to skip from start of video (default: 0)")
+    full_parser.add_argument("--skip-end", type=float, default=0.0, help="Seconds to skip from end of video (default: 0)")
     full_parser.add_argument("--engine", choices=["google", "argos"], default="google", help="Translation engine (default: google)")
     full_parser.add_argument("--batch-size", type=int, default=20, help="Translation batch size (default: 20)")
 
@@ -66,6 +70,8 @@ def cmd_extract(args: argparse.Namespace) -> None:
         similarity_threshold=args.similarity,
         ocr_engine_name=args.ocr_engine,
         verbose=args.verbose,
+        skip_start=args.skip_start,
+        skip_end=args.skip_end,
     )
 
 
@@ -110,6 +116,8 @@ def cmd_full(args: argparse.Namespace) -> None:
         similarity_threshold=args.similarity,
         ocr_engine_name=args.ocr_engine,
         verbose=args.verbose,
+        skip_start=args.skip_start,
+        skip_end=args.skip_end,
     )
 
     # Step 2: Translate

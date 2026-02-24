@@ -19,10 +19,12 @@ def extract_subtitles(
     fps: float = 2.0,
     crop_top: float = 0.80,
     crop_bottom: float = 1.0,
-    confidence_threshold: float = 0.3,
+    confidence_threshold: float = 0.7,
     similarity_threshold: float = 0.85,
     ocr_engine_name: str = "rapidocr",
     verbose: bool = False,
+    skip_start: float = 0.0,
+    skip_end: float = 0.0,
 ) -> list[SubtitleSegment]:
     """Extract burned-in subtitles from a video file.
 
@@ -36,6 +38,8 @@ def extract_subtitles(
         similarity_threshold: Threshold for deduplicating consecutive texts.
         ocr_engine_name: Name of OCR engine to use.
         verbose: Print extra debug info.
+        skip_start: Seconds to skip from the beginning of the video.
+        skip_end: Seconds to skip from the end of the video.
 
     Returns:
         List of extracted subtitle segments.
@@ -63,16 +67,26 @@ def extract_subtitles(
     engine: OCREngine = create_ocr_engine(ocr_engine_name)
 
     ocr_results: list[tuple[float, str]] = []
+    # Calculate start and end frames to skip
+    start_frame = int(skip_start * video_fps)
+    end_frame = int(total_frames - skip_end * video_fps)
+
     frame_num = 0
     sampled = 0
     blanks = 0
 
-    estimated_samples = total_frames // frame_interval if frame_interval > 0 else total_frames
+    estimated_samples = (end_frame - start_frame) // frame_interval if frame_interval > 0 else (end_frame - start_frame)
     pbar = tqdm(total=estimated_samples, desc="Extracting", unit="frame")
 
     while True:
         ret, frame = cap.read()
         if not ret:
+            break
+
+        if frame_num < start_frame:
+            frame_num += 1
+            continue
+        if frame_num >= end_frame:
             break
 
         if frame_num % frame_interval != 0:
