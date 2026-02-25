@@ -131,11 +131,63 @@ class EasyOCREngine(OCREngine):
         return detections
 
 
+class OCRMacEngine(OCREngine):
+    """OCR engine using Apple's Vision framework via ocrmac (macOS only)."""
+
+    def __init__(self) -> None:
+        from ocrmac.ocrmac import OCR as _OCR
+        self._OCR = _OCR
+
+    def _frame_to_pil(self, frame: np.ndarray):
+        """Convert a BGR numpy array to a PIL RGB Image."""
+        import cv2
+        from PIL import Image
+        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        return Image.fromarray(rgb)
+
+    @staticmethod
+    def _apple_bbox_to_ours(
+        x: float, y: float, w: float, h: float,
+    ) -> tuple[float, float, float, float]:
+        """Convert Apple Vision bbox (bottom-left origin) to (x_min, y_min, x_max, y_max) top-left origin."""
+        return (x, 1.0 - y - h, x + w, 1.0 - y)
+
+    def recognize(self, frame: np.ndarray) -> tuple[str, float]:
+        pil_img = self._frame_to_pil(frame)
+        results = self._OCR(
+            pil_img,
+            language_preference=["zh-Hans", "en-US"],
+        ).recognize()
+
+        if not results:
+            return "", 0.0
+
+        texts = [r[0] for r in results]
+        confidences = [r[1] for r in results]
+        return " ".join(texts), sum(confidences) / len(confidences)
+
+    def recognize_detailed(self, frame: np.ndarray) -> list[OCRDetection]:
+        pil_img = self._frame_to_pil(frame)
+        results = self._OCR(
+            pil_img,
+            language_preference=["zh-Hans", "en-US"],
+        ).recognize()
+
+        if not results:
+            return []
+
+        detections = []
+        for text, confidence, apple_bbox in results:
+            bbox = self._apple_bbox_to_ours(*apple_bbox)
+            detections.append(OCRDetection(text=text, confidence=confidence, bbox=bbox))
+        return detections
+
+
 def create_ocr_engine(engine_name: str = "rapidocr") -> OCREngine:
     """Factory function to create an OCR engine by name.
 
     Args:
-        engine_name: One of "rapidocr" or "easyocr".
+        engine_name: One of "rapidocr", "easyocr", or "ocrmac".
 
     Returns:
         An initialized OCREngine instance.
@@ -143,6 +195,7 @@ def create_ocr_engine(engine_name: str = "rapidocr") -> OCREngine:
     engines = {
         "rapidocr": RapidOCREngine,
         "easyocr": EasyOCREngine,
+        "ocrmac": OCRMacEngine,
     }
     if engine_name not in engines:
         raise ValueError(f"Unknown OCR engine: {engine_name!r}. Choose from: {list(engines)}")

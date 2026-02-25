@@ -27,7 +27,7 @@ def build_parser() -> argparse.ArgumentParser:
     extract_parser.add_argument("--crop-bottom", type=float, default=1.0, help="Bottom of subtitle region (0.0-1.0, default: 1.0)")
     extract_parser.add_argument("--confidence", type=float, default=0.3, help="Minimum OCR confidence (default: 0.3)")
     extract_parser.add_argument("--similarity", type=float, default=0.50, help="Text similarity threshold for tracking across frames (default: 0.50)")
-    extract_parser.add_argument("--ocr-engine", choices=["rapidocr", "easyocr"], default="rapidocr", help="OCR engine (default: rapidocr)")
+    extract_parser.add_argument("--ocr-engine", choices=["rapidocr", "easyocr", "ocrmac"], default="rapidocr", help="OCR engine (default: rapidocr)")
     extract_parser.add_argument("--skip-start", type=float, default=0.0, help="Seconds to skip from start of video (default: 0)")
     extract_parser.add_argument("--skip-end", type=float, default=0.0, help="Seconds to skip from end of video (default: 0)")
 
@@ -48,7 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
     full_parser.add_argument("--crop-bottom", type=float, default=1.0, help="Bottom of subtitle region (0.0-1.0, default: 1.0)")
     full_parser.add_argument("--confidence", type=float, default=0.3, help="Minimum OCR confidence (default: 0.3)")
     full_parser.add_argument("--similarity", type=float, default=0.50, help="Text similarity threshold for tracking across frames (default: 0.50)")
-    full_parser.add_argument("--ocr-engine", choices=["rapidocr", "easyocr"], default="rapidocr", help="OCR engine (default: rapidocr)")
+    full_parser.add_argument("--ocr-engine", choices=["rapidocr", "easyocr", "ocrmac"], default="rapidocr", help="OCR engine (default: rapidocr)")
     full_parser.add_argument("--skip-start", type=float, default=0.0, help="Seconds to skip from start of video (default: 0)")
     full_parser.add_argument("--skip-end", type=float, default=0.0, help="Seconds to skip from end of video (default: 0)")
     full_parser.add_argument("--engine", choices=["google", "argos"], default="google", help="Translation engine (default: google)")
