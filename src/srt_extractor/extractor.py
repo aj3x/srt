@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import cv2
@@ -12,6 +13,46 @@ from srt_extractor.ocr import OCREngine, create_ocr_engine
 from srt_extractor.preprocessor import crop_subtitle_region, is_blank_frame
 from srt_extractor.srt_writer import write_srt
 from srt_extractor.tracker import TextTracker
+
+# Matches at least one CJK ideograph, Hangul, Kana, or Latin letter.
+_HAS_WORD_CHAR = re.compile(
+    r"[\u4e00-\u9fff"    # CJK Unified Ideographs
+    r"\u3400-\u4dbf"     # CJK Extension A
+    r"\u3040-\u309f"     # Hiragana
+    r"\u30a0-\u30ff"     # Katakana
+    r"\uac00-\ud7af"     # Hangul
+    r"a-zA-Z]",          # Latin
+)
+
+
+def _is_ocr_noise(text: str) -> bool:
+    """Return True if *text* looks like OCR noise rather than real content."""
+    # Too short to be meaningful
+    if len(text) < 2:
+        return True
+
+    # No real word characters (only punctuation / symbols / digits)
+    if not _HAS_WORD_CHAR.search(text):
+        return True
+
+    # Every non-space character is the same (e.g. "||||", "----", "AAAA")
+    unique = set(text.replace(" ", ""))
+    if len(unique) == 1:
+        return True
+
+    # Pure digits / whitespace (timecodes, frame counters)
+    if text.replace(" ", "").isdigit():
+        return True
+
+    # Unreasonably long for a subtitle line
+    if len(text) > 200:
+        return True
+    
+    # temporary for chinese
+    if re.search(r"[a-zA-Z]", text):
+        return True
+
+    return False
 
 
 def extract_subtitles(
@@ -120,11 +161,12 @@ def extract_subtitles(
 
         raw_detections = engine.recognize_detailed(cropped)
 
-        # Filter by confidence and remap bboxes from crop-relative to
-        # full-frame-relative coordinates.
+        # Filter by confidence / noise and remap bboxes from crop-relative
+        # to full-frame-relative coordinates.
         filtered = []
         for det in raw_detections:
-            if det.text.strip() and det.confidence >= confidence_threshold:
+            text = det.text.strip()
+            if text and det.confidence >= confidence_threshold and not _is_ocr_noise(text):
                 x_min, y_min, x_max, y_max = det.bbox
                 det.bbox = (
                     x_min,
