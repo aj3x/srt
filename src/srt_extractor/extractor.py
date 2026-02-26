@@ -28,6 +28,7 @@ _HAS_WORD_CHAR = re.compile(
 def _is_ocr_noise(text: str) -> bool:
     """Return True if *text* looks like OCR noise rather than real content."""
     # Too short to be meaningful
+    # Note: many real subtitles are just one character (especially in Chinese),
     # if len(text) < 2:
     #     return True
 
@@ -68,7 +69,7 @@ def extract_subtitles(
     skip_start: float = 0.0,
     skip_end: float = 0.0,
     extend_start: float = 0.5,
-    extend_end: float = 0.5,
+    extend_end: float = 0.25,
     max_cps: float = 20.0,
 ) -> list[SubtitleSegment]:
     """Extract burned-in subtitles from a video file.
@@ -127,30 +128,21 @@ def extract_subtitles(
     start_frame = int(skip_start * video_fps)
     end_frame = int(total_frames - skip_end * video_fps)
 
-    frame_num = 0
     sampled = 0
     blanks = 0
     detection_count = 0
 
-    estimated_samples = (end_frame - start_frame) // frame_interval if frame_interval > 0 else (end_frame - start_frame)
-    pbar = tqdm(total=estimated_samples, desc="Extracting", unit="frame")
+    # Build list of frame numbers to sample by seeking directly.
+    sample_frames = list(range(start_frame, end_frame, frame_interval))
+    pbar = tqdm(total=len(sample_frames), desc="Extracting", unit="frame")
 
     crop_height_frac = crop_bottom - crop_top
 
-    while True:
+    for frame_num in sample_frames:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, frame_num)
         ret, frame = cap.read()
         if not ret:
             break
-
-        if frame_num < start_frame:
-            frame_num += 1
-            continue
-        if frame_num >= end_frame:
-            break
-
-        if frame_num % frame_interval != 0:
-            frame_num += 1
-            continue
 
         timestamp = frame_num / video_fps
         cropped = crop_subtitle_region(frame, crop_top, crop_bottom)
@@ -160,7 +152,6 @@ def extract_subtitles(
             # counting works correctly.
             tracker.update(timestamp, [])
             blanks += 1
-            frame_num += 1
             sampled += 1
             pbar.update(1)
             continue
@@ -188,7 +179,6 @@ def extract_subtitles(
 
         tracker.update(timestamp, filtered)
 
-        frame_num += 1
         sampled += 1
         pbar.update(1)
 
