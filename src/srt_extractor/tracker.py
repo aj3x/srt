@@ -27,11 +27,19 @@ def _iou(a: tuple[float, float, float, float], b: tuple[float, float, float, flo
 
 
 def _text_similarity(a: str, b: str) -> float:
+    """Similarity based on matching characters relative to the longer string.
+
+    Using ``max(len(a), len(b))`` as the denominator prevents short strings
+    from scoring high simply because they are a prefix/subset of a longer
+    string (e.g. "这么" vs "这么可爱对吧" → 2/6 ≈ 0.33, not 0.50).
+    """
     if not a and not b:
         return 1.0
     if not a or not b:
         return 0.0
-    return difflib.SequenceMatcher(None, a, b).ratio()
+    sm = difflib.SequenceMatcher(None, a, b)
+    matching = sum(block.size for block in sm.get_matching_blocks())
+    return matching / max(len(a), len(b))
 
 
 @dataclass
