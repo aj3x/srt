@@ -30,6 +30,9 @@ def build_parser() -> argparse.ArgumentParser:
     extract_parser.add_argument("--ocr-engine", choices=["rapidocr", "easyocr", "ocrmac"], default="rapidocr", help="OCR engine (default: rapidocr)")
     extract_parser.add_argument("--skip-start", type=float, default=0.0, help="Seconds to skip from start of video (default: 0)")
     extract_parser.add_argument("--skip-end", type=float, default=0.0, help="Seconds to skip from end of video (default: 0)")
+    extract_parser.add_argument("--extend-start", type=float, default=0.5, help="Fraction of sampling interval to pad before segment start (default: 0.5)")
+    extract_parser.add_argument("--extend-end", type=float, default=0.5, help="Fraction of sampling interval to pad after segment end (default: 0.5)")
+    extract_parser.add_argument("--max-cps", type=float, default=20.0, help="Maximum characters per second; segments above this are dropped (default: 20)")
 
     # --- translate ---
     translate_parser = subparsers.add_parser("translate", help="Translate an existing SRT file to English")
@@ -51,6 +54,9 @@ def build_parser() -> argparse.ArgumentParser:
     full_parser.add_argument("--ocr-engine", choices=["rapidocr", "easyocr", "ocrmac"], default="rapidocr", help="OCR engine (default: rapidocr)")
     full_parser.add_argument("--skip-start", type=float, default=0.0, help="Seconds to skip from start of video (default: 0)")
     full_parser.add_argument("--skip-end", type=float, default=0.0, help="Seconds to skip from end of video (default: 0)")
+    full_parser.add_argument("--extend-start", type=float, default=0.5, help="Fraction of sampling interval to pad before segment start (default: 0.5)")
+    full_parser.add_argument("--extend-end", type=float, default=0.5, help="Fraction of sampling interval to pad after segment end (default: 0.5)")
+    full_parser.add_argument("--max-cps", type=float, default=20.0, help="Maximum characters per second; segments above this are dropped (default: 20)")
     full_parser.add_argument("--engine", choices=["google", "argos"], default="google", help="Translation engine (default: google)")
     full_parser.add_argument("--batch-size", type=int, default=20, help="Translation batch size (default: 20)")
 
@@ -72,6 +78,9 @@ def cmd_extract(args: argparse.Namespace) -> None:
         verbose=args.verbose,
         skip_start=args.skip_start,
         skip_end=args.skip_end,
+        extend_start=args.extend_start,
+        extend_end=args.extend_end,
+        max_cps=args.max_cps,
     )
 
 
@@ -118,6 +127,9 @@ def cmd_full(args: argparse.Namespace) -> None:
         verbose=args.verbose,
         skip_start=args.skip_start,
         skip_end=args.skip_end,
+        extend_start=args.extend_start,
+        extend_end=args.extend_end,
+        max_cps=args.max_cps,
     )
 
     # Step 2: Translate

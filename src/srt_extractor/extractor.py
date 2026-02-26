@@ -28,8 +28,8 @@ _HAS_WORD_CHAR = re.compile(
 def _is_ocr_noise(text: str) -> bool:
     """Return True if *text* looks like OCR noise rather than real content."""
     # Too short to be meaningful
-    if len(text) < 2:
-        return True
+    # if len(text) < 2:
+    #     return True
 
     # No real word characters (only punctuation / symbols / digits)
     if not _HAS_WORD_CHAR.search(text):
@@ -67,6 +67,9 @@ def extract_subtitles(
     verbose: bool = False,
     skip_start: float = 0.0,
     skip_end: float = 0.0,
+    extend_start: float = 0.5,
+    extend_end: float = 0.5,
+    max_cps: float = 20.0,
 ) -> list[SubtitleSegment]:
     """Extract burned-in subtitles from a video file.
 
@@ -88,6 +91,9 @@ def extract_subtitles(
         verbose: Print extra debug info.
         skip_start: Seconds to skip from the beginning of the video.
         skip_end: Seconds to skip from the end of the video.
+        extend_start: Fraction of sampling interval to pad before segment start.
+        extend_end: Fraction of sampling interval to pad after segment end.
+        max_cps: Maximum characters per second; segments above this are dropped.
 
     Returns:
         List of extracted subtitle segments sorted by start time.
@@ -193,6 +199,24 @@ def extract_subtitles(
 
     segments = tracker.finalize()
     print(f"Tracked to {len(segments)} subtitle segments")
+
+    # Filter out segments with unreasonably high characters-per-second.
+    before_count = len(segments)
+    segments = [
+        seg for seg in segments
+        if seg.end_time > seg.start_time
+        and len(seg.text) / (seg.end_time - seg.start_time) <= max_cps
+    ]
+    filtered_count = before_count - len(segments)
+
+    # Pad segment timing to compensate for discrete sampling.
+    sample_interval_sec = frame_interval / video_fps
+    for seg in segments:
+        seg.start_time = max(seg.start_time - extend_start * sample_interval_sec, 0)
+        seg.end_time += extend_end * sample_interval_sec
+
+    if filtered_count:
+        print(f"Filtered {filtered_count} segment(s) exceeding {max_cps} CPS")
 
     write_srt(segments, output_path)
     print(f"Written to {output_path}")
