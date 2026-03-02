@@ -11,7 +11,7 @@ CLI tool that extracts burned-in (hardcoded) Chinese subtitles from video files 
 5. Tracks each text detection across frames by bounding-box overlap — text that stays in the same position is merged into a single SRT entry
 6. When text disappears, the entry is finalized with its start/end timestamps
 7. Multiple simultaneous text regions (subtitles, signs, titles) are tracked independently and interleaved by start time in the output
-8. Optionally translates via Google Translate or Argos (offline)
+8. Optionally translates via Google Translate, Argos (offline), or LLM APIs (OpenAI, Claude, DeepSeek, etc.)
 
 ## Installation
 
@@ -25,6 +25,18 @@ For offline translation support:
 
 ```bash
 pip install -e ".[argos]"
+```
+
+For LLM-powered translation (OpenAI, DeepSeek, Ollama, etc.):
+
+```bash
+pip install -e ".[llm]"
+```
+
+For Claude-powered translation:
+
+```bash
+pip install -e ".[claude]"
 ```
 
 ## Usage
@@ -49,6 +61,25 @@ Each piece of text is tracked by its screen position. A subtitle at the bottom a
 
 ```bash
 srt-extractor translate chinese.srt -o english.srt
+```
+
+### Translate with LLM engines
+
+LLM engines use a sliding context window of preceding subtitles for significantly better translation quality (consistent names, pronouns, tone).
+
+```bash
+# OpenAI (requires OPENAI_API_KEY env var)
+srt-extractor translate chinese.srt -o english.srt --engine llm
+
+# DeepSeek (cheap, good at Chinese)
+srt-extractor translate chinese.srt -o english.srt --engine llm \
+  --model deepseek-chat --base-url https://api.deepseek.com
+
+# Claude (requires ANTHROPIC_API_KEY env var)
+srt-extractor translate chinese.srt -o english.srt --engine claude
+
+# Disable context window (faster/cheaper, per-line translation)
+srt-extractor translate chinese.srt -o english.srt --engine llm --context-lines 0
 ```
 
 ### Extract and translate in one step
@@ -77,8 +108,11 @@ The `--chinese-srt` flag saves the intermediate Chinese subtitles. Without it, o
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--engine` | `google` | Translation engine (`google` or `argos`) |
+| `--engine` | `google` | Translation engine (`google`, `argos`, `llm`, or `claude`) |
 | `--batch-size` | `20` | Subtitles per translation batch |
+| `--model` | varies | LLM model name (e.g. `gpt-4o-mini`, `deepseek-chat`, `claude-sonnet-4-6`) |
+| `--base-url` | — | API base URL for OpenAI-compatible engines |
+| `--context-lines` | `10` | Number of preceding subtitles to include as context for LLM engines |
 
 ### full
 
@@ -99,3 +133,5 @@ Accepts all flags from both `extract` and `translate`.
 - [srt](https://pypi.org/project/srt/) — SRT file parsing/writing
 - [deep-translator](https://pypi.org/project/deep-translator/) — Google Translate backend
 - [argostranslate](https://github.com/argosopentech/argos-translate) — offline translation (optional)
+- [openai](https://pypi.org/project/openai/) — OpenAI/DeepSeek/Ollama LLM translation (optional)
+- [anthropic](https://pypi.org/project/anthropic/) — Claude LLM translation (optional)

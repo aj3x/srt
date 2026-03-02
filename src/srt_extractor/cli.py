@@ -38,8 +38,11 @@ def build_parser() -> argparse.ArgumentParser:
     translate_parser = subparsers.add_parser("translate", help="Translate an existing SRT file to English")
     translate_parser.add_argument("srt_file", help="Path to the input Chinese SRT file")
     translate_parser.add_argument("-o", "--output", required=True, help="Output translated SRT file path")
-    translate_parser.add_argument("--engine", choices=["google", "argos"], default="google", help="Translation engine (default: google)")
+    translate_parser.add_argument("--engine", choices=["google", "argos", "llm", "claude"], default="google", help="Translation engine (default: google)")
     translate_parser.add_argument("--batch-size", type=int, default=20, help="Translation batch size (default: 20)")
+    translate_parser.add_argument("--model", help="LLM model name (e.g. gpt-4o-mini, deepseek-chat, claude-sonnet-4-6)")
+    translate_parser.add_argument("--base-url", help="API base URL for OpenAI-compatible engines (e.g. https://api.deepseek.com)")
+    translate_parser.add_argument("--context-lines", type=int, default=10, help="Number of preceding subtitles to include as context for LLM engines (default: 10)")
 
     # --- full ---
     full_parser = subparsers.add_parser("full", help="Extract subtitles and translate in one step")
@@ -57,8 +60,11 @@ def build_parser() -> argparse.ArgumentParser:
     full_parser.add_argument("--extend-start", type=float, default=0.5, help="Fraction of sampling interval to pad before segment start (default: 0.5)")
     full_parser.add_argument("--extend-end", type=float, default=0.5, help="Fraction of sampling interval to pad after segment end (default: 0.5)")
     full_parser.add_argument("--max-cps", type=float, default=20.0, help="Maximum characters per second; segments above this are dropped (default: 20)")
-    full_parser.add_argument("--engine", choices=["google", "argos"], default="google", help="Translation engine (default: google)")
+    full_parser.add_argument("--engine", choices=["google", "argos", "llm", "claude"], default="google", help="Translation engine (default: google)")
     full_parser.add_argument("--batch-size", type=int, default=20, help="Translation batch size (default: 20)")
+    full_parser.add_argument("--model", help="LLM model name (e.g. gpt-4o-mini, deepseek-chat, claude-sonnet-4-6)")
+    full_parser.add_argument("--base-url", help="API base URL for OpenAI-compatible engines (e.g. https://api.deepseek.com)")
+    full_parser.add_argument("--context-lines", type=int, default=10, help="Number of preceding subtitles to include as context for LLM engines (default: 10)")
 
     return parser
 
@@ -92,9 +98,15 @@ def cmd_translate(args: argparse.Namespace) -> None:
     subtitles = read_srt(args.srt_file)
     print(f"Loaded {len(subtitles)} subtitles")
 
+    engine_kwargs = {}
+    if args.model:
+        engine_kwargs["model"] = args.model
+    if args.base_url:
+        engine_kwargs["base_url"] = args.base_url
+
     print(f"Translating with {args.engine} engine...")
-    engine = create_translation_engine(args.engine)
-    translated = translate_srt(subtitles, engine, batch_size=args.batch_size)
+    engine = create_translation_engine(args.engine, **engine_kwargs)
+    translated = translate_srt(subtitles, engine, batch_size=args.batch_size, context_lines=args.context_lines)
 
     write_srt_subtitles(translated, args.output)
     print(f"Written to {args.output}")
@@ -138,9 +150,15 @@ def cmd_full(args: argparse.Namespace) -> None:
         print("No subtitles extracted — nothing to translate.")
         return
 
+    engine_kwargs = {}
+    if args.model:
+        engine_kwargs["model"] = args.model
+    if args.base_url:
+        engine_kwargs["base_url"] = args.base_url
+
     print(f"\nTranslating {len(subtitles)} subtitles with {args.engine} engine...")
-    engine = create_translation_engine(args.engine)
-    translated = translate_srt(subtitles, engine, batch_size=args.batch_size)
+    engine = create_translation_engine(args.engine, **engine_kwargs)
+    translated = translate_srt(subtitles, engine, batch_size=args.batch_size, context_lines=args.context_lines)
 
     write_srt_subtitles(translated, args.output)
     print(f"Translated SRT written to {args.output}")

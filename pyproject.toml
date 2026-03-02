@@ -19,6 +19,8 @@ dependencies = [
 [project.optional-dependencies]
 easyocr = ["easyocr>=1.7"]
 argos = ["argostranslate>=1.9"]
+llm = ["openai>=1.0"]
+claude = ["anthropic>=0.40"]
 dev = ["pytest>=7.0", "ruff>=0.1"]
 
 [project.scripts]
