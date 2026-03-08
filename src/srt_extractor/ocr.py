@@ -99,7 +99,7 @@ class EasyOCREngine(OCREngine):
 
     def __init__(self) -> None:
         import easyocr
-        self._reader = easyocr.Reader(["ch_sim", "en"], gpu=False)
+        self._reader = easyocr.Reader(["ch_sim", "en"], gpu=True)
 
     def recognize(self, frame: np.ndarray) -> tuple[str, float]:
         results = self._reader.readtext(frame)

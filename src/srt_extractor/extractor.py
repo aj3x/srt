@@ -37,9 +37,9 @@ def _is_ocr_noise(text: str) -> bool:
         return True
 
     # Every non-space character is the same (e.g. "||||", "----", "AAAA")
-    unique = set(text.replace(" ", ""))
-    if len(unique) == 1:
-        return True
+    # unique = set(text.replace(" ", ""))
+    # if len(unique) == 1:
+    #     return True
 
     # Pure digits / whitespace (timecodes, frame counters)
     if text.replace(" ", "").isdigit():

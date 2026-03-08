@@ -5,6 +5,13 @@ from __future__ import annotations
 import numpy as np
 
 
+def _to_gray(frame: np.ndarray) -> np.ndarray:
+    """Convert a BGR or grayscale frame to uint8 grayscale."""
+    if frame.ndim == 3:
+        return np.mean(frame, axis=2).astype(np.uint8)
+    return frame
+
+
 def crop_subtitle_region(
     frame: np.ndarray,
     crop_top: float = 0.80,
@@ -50,7 +57,7 @@ def is_blank_frame(
     if frame.size == 0:
         return True
 
-    gray = np.mean(frame, axis=2).astype(np.uint8) if frame.ndim == 3 else frame
+    gray = _to_gray(frame)
     median = np.median(gray)
     diff = np.abs(gray.astype(np.int16) - int(median))
     text_pixels = np.count_nonzero(diff > pixel_threshold)
