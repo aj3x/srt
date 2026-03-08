@@ -199,6 +199,27 @@ class LLMTranslationEngine(TranslationEngine):
         self._client = openai.OpenAI(**kwargs)
         self._model = model
 
+        # Validate API key and model existence
+        try:
+            models_response = self._client.models.list()
+        except Exception as e:
+            raise ValueError(f"OPENAI_API_KEY appears invalid or not accepted by the API provider: {e}")
+
+        # Check if the requested model exists
+        available_models = []
+        if hasattr(models_response, 'data'):
+            available_models = [m.id for m in models_response.data]
+        elif isinstance(models_response, list):
+            available_models = [m.get('id') or m.get('model') for m in models_response]
+        else:
+            available_models = [str(models_response)]
+
+        if self._model not in available_models:
+            raise ValueError(
+                f"Model '{self._model}' not found in available models: {available_models}\n"
+                "Check the model name and provider documentation."
+            )
+
     def translate_batch(
         self,
         texts: list[str],
@@ -211,7 +232,13 @@ class LLMTranslationEngine(TranslationEngine):
                 messages=messages,
                 temperature=0.3,
             )
-            content = response.choices[0].message.content or ""
+            # Handle both string and object responses
+            if isinstance(response, str):
+                content = response
+            elif hasattr(response, "choices") and response.choices:
+                content = response.choices[0].message.content or ""
+            else:
+                content = str(response)
             return _parse_llm_response(content, len(texts))
         except Exception as e:
             return [f"[Translation error: {e}]"] * len(texts)
